@@ -235,6 +235,7 @@ export default function BrainBackground() {
         disposables.push(signalGeometry, signalMaterial);
 
         network = { nodes, edges, adjacency, signals, signalGeometry, lineMaterial, nodeMaterial, burst: 0 };
+        if (reduceMotion) render();
       },
       undefined,
       () => {
@@ -254,7 +255,8 @@ export default function BrainBackground() {
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
 
-    const onPointerDown = () => {
+    const onPointerDown = (event) => {
+      if (event.target.closest("button, a, input, textarea, select, label") || window.scrollY > 720) return;
       if (!network) return;
       network.burst = 1;
       network.signals.forEach((signal, index) => {
