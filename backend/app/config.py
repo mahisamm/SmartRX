@@ -7,6 +7,7 @@ load_dotenv()  # loads .env from CWD (backend/) at import time
 
 
 class Settings:
+    environment: str = os.getenv("ENVIRONMENT", "development").lower()
     # SQLite for dev (zero setup). Swap to a Postgres URL for prod:
     #   postgresql+psycopg://user:pass@host:5432/smartrx
     database_url: str = os.getenv("DATABASE_URL", "sqlite:///./smartrx.db")
@@ -14,7 +15,9 @@ class Settings:
     # JWT
     jwt_secret: str = os.getenv("JWT_SECRET", "dev-secret-change-me")
     jwt_algorithm: str = "HS256"
-    jwt_expire_minutes: int = int(os.getenv("JWT_EXPIRE_MINUTES", "1440"))  # 24h
+    jwt_expire_minutes: int = int(os.getenv("JWT_EXPIRE_MINUTES", "60"))
+    doctor_registration_code: str = os.getenv("DOCTOR_REGISTRATION_CODE", "")
+    auth_rate_limit_per_minute: int = int(os.getenv("AUTH_RATE_LIMIT_PER_MINUTE", "10"))
 
     # Gemini
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
@@ -41,6 +44,17 @@ class Settings:
         ).split(",")
         if o.strip()
     ]
+
+    @property
+    def stub_mode(self) -> bool:
+        return not bool(self.gemini_api_key)
+
+    def validate_for_startup(self) -> None:
+        if self.environment == "production":
+            if self.jwt_secret == "dev-secret-change-me" or len(self.jwt_secret) < 32:
+                raise RuntimeError("production requires a unique JWT_SECRET of at least 32 characters")
+            if not self.doctor_registration_code:
+                raise RuntimeError("production requires DOCTOR_REGISTRATION_CODE")
 
 
 @lru_cache

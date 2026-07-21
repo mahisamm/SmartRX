@@ -44,7 +44,7 @@ export default function BrainBackground() {
 
     let width = mount.clientWidth || window.innerWidth;
     let height = mount.clientHeight || window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, width < 760 ? 1.3 : 1.75));
     renderer.setSize(width, height);
     mount.appendChild(renderer.domElement);
 
@@ -76,6 +76,30 @@ export default function BrainBackground() {
     const disposables = [];
     const texture = makeGlowTexture();
     disposables.push(texture);
+    // Three slow internal memory cores give the network depth and a readable
+    // rhythm: ingest, retain, reason. They stay behind the anatomical mesh.
+    const coreSpecs = [
+      { position: [-1.8, 1.2, -0.8], color: 0xffc47f, scale: 2.5, phase: 0 },
+      { position: [1.55, 0.35, -1.1], color: 0xff7838, scale: 2.9, phase: 2.1 },
+      { position: [0.25, -1.7, -0.6], color: 0xffa14f, scale: 2.2, phase: 4.2 },
+    ];
+    const neuralCores = coreSpecs.map((spec) => {
+      const material = new THREE.SpriteMaterial({
+        map: texture,
+        color: spec.color,
+        transparent: true,
+        opacity: 0.1,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(material);
+      sprite.position.set(...spec.position);
+      sprite.scale.setScalar(spec.scale);
+      sprite.userData.phase = spec.phase;
+      brainGroup.add(sprite);
+      disposables.push(material);
+      return sprite;
+    });
     const colors = {
       gold: new THREE.Color(0xffbf7c),
       ember: new THREE.Color(0xf26c32),
@@ -322,6 +346,12 @@ export default function BrainBackground() {
         });
         positions.needsUpdate = true;
       }
+      neuralCores.forEach((core, index) => {
+        const wave = 0.5 + 0.5 * Math.sin(time * 1.15 + core.userData.phase);
+        core.material.opacity = 0.055 + wave * 0.12 + (network?.burst || 0) * 0.14;
+        const base = coreSpecs[index].scale;
+        core.scale.setScalar(base * (0.92 + wave * 0.16));
+      });
       composer.render();
     };
 

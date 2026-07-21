@@ -2570,6 +2570,18 @@ details[open] .past-doses-summary::before { content: "▼ "; }
     radial-gradient(130% 90% at 50% 120%, rgba(15, 23, 42, 0.035), transparent 55%);
 }
 
+/* Calm reading zones over the cinematic canvas. The centre remains open so
+   the helix can carry the eye from the product story to the form. */
+.auth-readability {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 42% 70% at 13% 50%, rgba(7, 3, 2, 0.72), rgba(7, 3, 2, 0.18) 62%, transparent 82%),
+    radial-gradient(ellipse 32% 62% at 84% 52%, rgba(7, 3, 2, 0.66), rgba(7, 3, 2, 0.2) 68%, transparent 90%);
+}
+
 .auth-shell {
   position: relative;
   z-index: 2;
@@ -3210,6 +3222,47 @@ details[open] .past-doses-summary::before { content: "▼ "; }
       rgba(7, 3, 2, 0.95) 100%);
 }
 
+.about-brain-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.about-brain-state {
+  position: absolute;
+  right: clamp(34px, 5vw, 76px);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: rgba(255, 222, 185, 0.62);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-shadow: 0 0 14px rgba(255, 122, 50, 0.65);
+  animation: brainState 7.2s ease-in-out infinite;
+}
+.about-brain-state::before {
+  content: "";
+  width: clamp(52px, 8vw, 112px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 151, 79, 0.55));
+}
+.about-brain-state i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff9b56;
+  box-shadow: 0 0 0 4px rgba(255, 121, 48, 0.1), 0 0 16px #ff7838;
+}
+.state-read { top: 24%; animation-delay: 0s; }
+.state-remember { top: 39%; animation-delay: -2.4s; }
+.state-reason { top: 54%; animation-delay: -4.8s; }
+
+@keyframes brainState {
+  0%, 24%, 100% { opacity: 0.28; transform: translateX(8px); }
+  36%, 58% { opacity: 1; transform: translateX(0); }
+}
+
 .about-nav {
   position: relative;
   z-index: 3;
@@ -3492,16 +3545,29 @@ details[open] .past-doses-summary::before { content: "▼ "; }
 }
 
 @media (max-width: 760px) {
+  .about-brain-hud { display: none; }
   .about-cards { grid-template-columns: 1fr; }
   .about-steps { grid-template-columns: 1fr; }
   .about-nav-link { display: none; }
   .about-veil {
     background:
       linear-gradient(180deg,
-        rgba(7, 3, 2, 0.82) 0%,
-        rgba(7, 3, 2, 0.5) 30%,
-        rgba(7, 3, 2, 0.42) 52%,
-        rgba(7, 3, 2, 0.9) 82%);
+        rgba(7, 3, 2, 0.9) 0%,
+        rgba(7, 3, 2, 0.68) 30%,
+        rgba(7, 3, 2, 0.6) 52%,
+        rgba(7, 3, 2, 0.94) 82%);
+  }
+}
+
+@media (max-width: 880px) {
+  .auth-readability {
+    background:
+      linear-gradient(180deg,
+        rgba(7, 3, 2, 0.42) 0%,
+        rgba(7, 3, 2, 0.64) 20%,
+        rgba(7, 3, 2, 0.38) 42%,
+        rgba(7, 3, 2, 0.8) 55%,
+        rgba(7, 3, 2, 0.88) 100%);
   }
 }
 
@@ -3515,6 +3581,7 @@ details[open] .past-doses-summary::before { content: "▼ "; }
   .about-card, .about-primary, .about-nav-cta {
     transition: none;
   }
+  .about-brain-state { animation: none; opacity: 0.65; }
   .bm-scan, .bm-mote, .bm-ring,
   .bm-org-heart, .bm-org-lung, .bm-nerve, .bm-nerve-node,
   .bm-spot-ring, .bm-spot-ring2, .bm-affected,

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from ..auth import current_user
 from ..database import get_db
 from ..models import User, AccessLog
+from ..access_control import require_patient_grant
 from ..schemas import InteractionReportOut, DrugInteraction
 from ..interaction_engine import build_interaction_report
 
@@ -21,6 +22,8 @@ def interaction_report(
 ):
     if user.role == "patient" and user.phone != phone:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "access denied")
+    if user.role == "doctor":
+        require_patient_grant(db, user, phone)
 
     patient = db.get(User, phone)
     if not patient or patient.role != "patient":
@@ -43,6 +46,7 @@ def interaction_report(
             ],
         }
         for rx in patient.prescriptions
+        if not rx.review or rx.review.status == "verified"
     ]
 
     if user.role == "doctor":

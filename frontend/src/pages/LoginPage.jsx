@@ -6,7 +6,7 @@ import { api, setSession, getUser } from "../api.js";
 // Swap back to ThreeBackground.jsx to restore the light glossy-helix look.
 const ThreeBackground = lazy(() => import("../components/DnaParticles.jsx"));
 
-const EMPTY = { phone: "", password: "", name: "", role: "patient", hospital_name: "", specialization: "" };
+const EMPTY = { phone: "", password: "", name: "", role: "patient", hospital_name: "", specialization: "", doctor_registration_code: "" };
 
 /* ---- inline line icons (stroke = currentColor) ---- */
 const Icon = {
@@ -123,6 +123,7 @@ export default function LoginPage() {
               role: form.role,
               hospital_name: form.role === "doctor" && form.hospital_name ? form.hospital_name : undefined,
               specialization: form.role === "doctor" && form.specialization ? form.specialization : undefined,
+              doctor_registration_code: form.role === "doctor" ? form.doctor_registration_code : undefined,
             })
           : await api.login(form.phone, form.password);
       setSession(res.token, res.user);
@@ -142,6 +143,7 @@ export default function LoginPage() {
         <ThreeBackground />
       </Suspense>
       <div className="auth-grain" aria-hidden="true" />
+      <div className="auth-readability" aria-hidden="true" />
 
       <nav className="auth-topnav">
         <button type="button" className="auth-topnav-link" onClick={() => navigate("/about")}>
@@ -192,7 +194,7 @@ export default function LoginPage() {
 
           <div className="auth-pills">
             <span className="auth-pill"><i className="dot dot-coral" /> AI-powered</span>
-            <span className="auth-pill"><i className="dot dot-amber" /> HIPAA-minded</span>
+            <span className="auth-pill"><i className="dot dot-amber" /> Patient-controlled access</span>
           </div>
         </aside>
 
@@ -254,6 +256,7 @@ export default function LoginPage() {
                 onChange={(e) => update("password", e.target.value)}
                 required
                 autoComplete={isRegister ? "new-password" : "current-password"}
+                minLength={isRegister ? 10 : undefined}
               />
 
               {isRegister && (
@@ -295,6 +298,14 @@ export default function LoginPage() {
                     type="text"
                     value={form.specialization}
                     onChange={(e) => update("specialization", e.target.value)}
+                  />
+                  <Field
+                    icon="lock"
+                    label="Organization-issued registration code"
+                    type="password"
+                    value={form.doctor_registration_code}
+                    onChange={(e) => update("doctor_registration_code", e.target.value)}
+                    required
                   />
                 </div>
               )}

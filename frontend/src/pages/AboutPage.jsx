@@ -78,12 +78,12 @@ const CAPABILITIES = [
   {
     icon: "pulse",
     title: "Builds a clinical picture",
-    body: "The brain reasons across your whole history to produce a doctor-ready summary: current medicines, inferred conditions, allergies and health trend.",
+    body: "The assistant organizes verified prescription history into a reviewable summary. A clinician must confirm every inference against the patient and source documents.",
   },
   {
     icon: "alert",
     title: "Flags hidden risks",
-    body: "It cross-checks medicines for drug interactions and surfaces severity-graded warnings before they reach the patient.",
+    body: "It surfaces interaction candidates from available medicine labels for clinician review. Warnings are incomplete and never replace a pharmacist or prescriber.",
   },
   {
     icon: "shield",
@@ -109,6 +109,11 @@ export default function AboutPage() {
         </Suspense>
       </BrainBoundary>
       <div className="about-veil" aria-hidden="true" />
+      <div className="about-brain-hud" aria-hidden="true">
+        <span className="about-brain-state state-read"><i />READ</span>
+        <span className="about-brain-state state-remember"><i />REMEMBER</span>
+        <span className="about-brain-state state-reason"><i />REASON</span>
+      </div>
 
       {/* top nav */}
       <nav className="about-nav">
@@ -138,8 +143,7 @@ export default function AboutPage() {
           <p className="about-hero-sub">
             smartRX turns a pile of prescription photos into living medical memory. Patients
             scan what their doctors prescribe; our AI extracts it, tracks it over time, and hands
-            any treating doctor a clear clinical picture in seconds — so care decisions are made
-            with the full story, not a fragment of it.
+            a patient-approved doctor a concise starting point in seconds. It supports review; it does not replace the medical record or clinical judgment.
           </p>
           <div className="about-hero-actions">
             <button type="button" className="about-primary" onClick={() => navigate("/")}>

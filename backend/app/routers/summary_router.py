@@ -8,6 +8,8 @@ from pydantic import ValidationError
 from ..auth import require_role
 from ..database import get_db
 from ..models import User, AccessLog
+from ..access_control import require_patient_grant
+from ..config import get_settings
 from ..schemas import (
     SummaryOut, StructuredSummary, StructuredMed, StructuredCondition, DrugInteraction,
 )
@@ -15,6 +17,7 @@ from ..gemini_client import generate_structured_summary
 from ..interaction_engine import build_interaction_report
 
 router = APIRouter(tags=["summary"])
+settings = get_settings()
 
 
 def _parse_structured(raw: dict) -> StructuredSummary:
@@ -67,6 +70,8 @@ def patient_summary(
     doctor: User = Depends(require_role("doctor")),
     db: Session = Depends(get_db),
 ):
+    require_patient_grant(db, doctor, phone)
+
     patient = db.get(User, phone)
     if not patient or patient.role != "patient":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "no records found")
@@ -83,6 +88,7 @@ def patient_summary(
             ],
         }
         for rx in patient.prescriptions
+        if not rx.review or rx.review.status == "verified"
     ]
     med_count = sum(len(p["medicines"]) for p in prescriptions)
 
@@ -99,7 +105,8 @@ def patient_summary(
         return SummaryOut(
             phone=patient.phone, name=patient.name, summary="",
             structured=StructuredSummary(clinical_notes=""),
-            medicine_count=0, generated_at=None,
+            medicine_count=0, generated_at=None, ai_generated=False,
+            source_prescription_ids=[], stub_mode=settings.stub_mode,
         )
 
     raw = generate_structured_summary(patient.name, prescriptions)
@@ -121,4 +128,6 @@ def patient_summary(
         structured=structured,
         medicine_count=med_count,
         generated_at=datetime.now(timezone.utc),
+        source_prescription_ids=[rx.id for rx in patient.prescriptions if not rx.review or rx.review.status == "verified"],
+        stub_mode=settings.stub_mode,
     )

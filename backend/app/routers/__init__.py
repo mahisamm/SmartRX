@@ -7,3 +7,4 @@ from . import (
     audit_router,
     interactions_router,
 )
+from . import access_router

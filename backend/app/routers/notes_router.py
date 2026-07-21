@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from ..auth import current_user, require_role
 from ..database import get_db
 from ..models import User, DoctorNote
+from ..access_control import require_patient_grant
 from ..schemas import NoteIn, NoteOut, NotesListOut
 
 router = APIRouter(tags=["notes"])
@@ -21,6 +22,8 @@ def add_note(
     doctor: User = Depends(require_role("doctor")),
     db: Session = Depends(get_db),
 ):
+    require_patient_grant(db, doctor, phone)
+
     patient = db.get(User, phone)
     if not patient or patient.role != "patient":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "no records found")
@@ -51,6 +54,8 @@ def get_notes(
     # Patients see their own notes; doctors see notes for any patient they look up.
     if user.role == "patient" and user.phone != phone:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "access denied")
+    if user.role == "doctor":
+        require_patient_grant(db, user, phone)
 
     patient = db.get(User, phone)
     if not patient or patient.role != "patient":

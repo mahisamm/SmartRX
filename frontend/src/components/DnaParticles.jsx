@@ -106,7 +106,8 @@ export default function DnaParticles() {
     let width = mount.clientWidth || window.innerWidth;
     let height = mount.clientHeight || window.innerHeight;
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const compact = width < 760;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, compact ? 1.35 : 2));
     renderer.setSize(width, height);
     mount.appendChild(renderer.domElement);
 
@@ -294,10 +295,10 @@ export default function DnaParticles() {
     const emberMat = makeEmberMaterial(1.0);
     const dustMat = makeEmberMaterial(0.0);
 
-    const strandGeoA = buildStrand(0, 2400);
-    const strandGeoB = buildStrand(Math.PI, 2400);
-    const rungGeo = buildRungs(30, 18);
-    const dustGeo = buildDust(420);
+    const strandGeoA = buildStrand(0, compact ? 1450 : 2400);
+    const strandGeoB = buildStrand(Math.PI, compact ? 1450 : 2400);
+    const rungGeo = buildRungs(compact ? 24 : 30, compact ? 12 : 18);
+    const dustGeo = buildDust(compact ? 220 : 420);
 
     const helix = new THREE.Group();
     helix.add(new THREE.Points(strandGeoA, emberMat));

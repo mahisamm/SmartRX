@@ -52,6 +52,9 @@ class Prescription(Base):
     medicines: Mapped[list["Medicine"]] = relationship(
         back_populates="prescription", cascade="all, delete-orphan"
     )
+    review: Mapped["PrescriptionReview | None"] = relationship(
+        back_populates="prescription", cascade="all, delete-orphan", uselist=False
+    )
 
 
 class Medicine(Base):
@@ -103,3 +106,26 @@ class UserSettings(Base):
     reminder_time: Mapped[str] = mapped_column(String(5), nullable=False, default="08:00")
     hospital_name: Mapped[str | None] = mapped_column(String(160))
     specialization: Mapped[str | None] = mapped_column(String(100))
+
+
+class DoctorAccessGrant(Base):
+    """Patient-controlled allow-list for doctor access."""
+    __tablename__ = "doctor_access_grants"
+
+    patient_phone: Mapped[str] = mapped_column(ForeignKey("users.phone"), primary_key=True)
+    doctor_phone: Mapped[str] = mapped_column(ForeignKey("users.phone"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PrescriptionReview(Base):
+    """Review state and duplicate fingerprint without altering the legacy table."""
+    __tablename__ = "prescription_reviews"
+
+    prescription_id: Mapped[int] = mapped_column(ForeignKey("prescriptions.id"), primary_key=True)
+    patient_phone: Mapped[str] = mapped_column(ForeignKey("users.phone"), index=True, nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="pending")
+    content_sha256: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    prescription: Mapped["Prescription"] = relationship(back_populates="review")

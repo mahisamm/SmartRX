@@ -20,7 +20,14 @@ export function clearSession() {
 async function handle(res) {
   if (!res.ok) {
     let detail = `request failed (${res.status})`;
-    try { detail = (await res.json()).detail || detail; } catch { /* ignore */ }
+    try {
+      const payload = await res.json();
+      if (Array.isArray(payload.detail)) {
+        detail = payload.detail.map(item => item.msg || "invalid value").join("; ");
+      } else {
+        detail = payload.detail || detail;
+      }
+    } catch { /* ignore */ }
     throw new Error(detail);
   }
   if (res.status === 204) return null;
@@ -117,6 +124,20 @@ export const api = {
   // ---- audit log ----
   getAuditLog: () =>
     fetch(`${BASE}/audit-log`, {
+      headers: { ...authHeaders() },
+    }).then(handle),
+
+  listAccessGrants: () =>
+    fetch(`${BASE}/access-grants`, { headers: { ...authHeaders() } }).then(handle),
+  grantDoctorAccess: (doctor_phone, expires_in_hours = 24) =>
+    fetch(`${BASE}/access-grants`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({ doctor_phone, expires_in_hours }),
+    }).then(handle),
+  revokeDoctorAccess: (doctorPhone) =>
+    fetch(`${BASE}/access-grants/${encodeURIComponent(doctorPhone)}`, {
+      method: "DELETE",
       headers: { ...authHeaders() },
     }).then(handle),
 };

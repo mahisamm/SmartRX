@@ -817,6 +817,9 @@ function SettingsPanel({ user, settings, setSettings, lang, onLangChange }) {
   const [notifEnabled, setNotifEnabled] = useState(settings?.notifications_enabled ?? true);
   const [reminderTime, setReminderTime] = useState(settings?.reminder_time ?? "08:00");
   const [savedMsg, setSavedMsg] = useState("");
+  const [doctorPhone, setDoctorPhone] = useState("");
+  const [grants, setGrants] = useState([]);
+  const [accessMsg, setAccessMsg] = useState("");
 
   useEffect(() => {
     if (settings) {
@@ -824,6 +827,25 @@ function SettingsPanel({ user, settings, setSettings, lang, onLangChange }) {
       setReminderTime(settings.reminder_time);
     }
   }, [settings]);
+
+  useEffect(() => {
+    api.listAccessGrants().then(setGrants).catch(() => setGrants([]));
+  }, []);
+
+  async function grantAccess() {
+    setAccessMsg("");
+    try {
+      await api.grantDoctorAccess(doctorPhone.trim(), 24);
+      setGrants(await api.listAccessGrants());
+      setDoctorPhone("");
+      setAccessMsg("Doctor access granted for 24 hours.");
+    } catch (err) { setAccessMsg(err.message); }
+  }
+
+  async function revokeAccess(phone) {
+    await api.revokeDoctorAccess(phone);
+    setGrants(await api.listAccessGrants());
+  }
 
   async function save() {
     try {
@@ -895,6 +917,25 @@ function SettingsPanel({ user, settings, setSettings, lang, onLangChange }) {
 
       <section className="card settings-card">
         <h3 className="settings-section-title">{t("settingsSecurity")}</h3>
+        <div className="settings-row" style={{ alignItems: "flex-end", gap: 12 }}>
+          <label style={{ flex: 1 }}>
+            <span className="settings-label">Temporary doctor access</span>
+            <p className="settings-hint">Enter your doctor's registered phone. Access expires after 24 hours and can be revoked anytime.</p>
+            <input type="tel" value={doctorPhone} onChange={e => setDoctorPhone(e.target.value)} placeholder="Doctor phone with country code" />
+          </label>
+          <button className="primary" onClick={grantAccess} disabled={!doctorPhone.trim()}>Grant access</button>
+        </div>
+        {accessMsg && <p className="settings-hint">{accessMsg}</p>}
+        {grants.map(grant => (
+          <div className="settings-row" key={grant.doctor_phone}>
+            <div><strong>{grant.doctor_name}</strong><p className="settings-hint">{grant.doctor_phone} · expires {new Date(grant.expires_at).toLocaleString("en-IN")}</p></div>
+            <button className="btn-secondary" onClick={() => revokeAccess(grant.doctor_phone)}>Revoke</button>
+          </div>
+        ))}
+      </section>
+
+      <section className="card settings-card">
+        <h3 className="settings-section-title">Password</h3>
         <div className="settings-row">
           <div>
             <span className="settings-label">{t("settingsPassword")}</span>

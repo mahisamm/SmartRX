@@ -2,22 +2,41 @@
 import datetime as dt
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+import re
+from pydantic import BaseModel, Field, field_validator
+
+
+def _phone(value: str) -> str:
+    normalized = re.sub(r"[\s()\-]", "", value or "")
+    if not re.fullmatch(r"\+?[1-9]\d{7,14}", normalized):
+        raise ValueError("enter a valid phone number with country code")
+    return normalized
 
 
 # ---- auth ----
 class RegisterIn(BaseModel):
-    phone: str = Field(min_length=5, max_length=20)
+    phone: str = Field(min_length=8, max_length=16)
     name: str = Field(min_length=1, max_length=120)
-    password: str = Field(min_length=4, max_length=128)
+    password: str = Field(min_length=10, max_length=128)
     role: Literal["patient", "doctor"]
     hospital_name: Optional[str] = Field(None, max_length=160)
     specialization: Optional[str] = Field(None, max_length=100)
+    doctor_registration_code: Optional[str] = Field(None, max_length=128)
+
+    _normalize_phone = field_validator("phone", mode="before")(_phone)
+
+    @field_validator("password")
+    @classmethod
+    def strong_password(cls, value: str) -> str:
+        if not (re.search(r"[A-Za-z]", value) and re.search(r"\d", value)):
+            raise ValueError("password must contain letters and numbers")
+        return value
 
 
 class LoginIn(BaseModel):
     phone: str
     password: str
+    _normalize_phone = field_validator("phone", mode="before")(_phone)
 
 
 class UserOut(BaseModel):
@@ -67,6 +86,7 @@ class PrescriptionOut(BaseModel):
     engine: Optional[str] = None
     confidence: Optional[float] = None
     medicines: list[MedicineOut] = []
+    review_status: str = "verified"
 
 
 class PrescriptionLite(BaseModel):
@@ -76,6 +96,7 @@ class PrescriptionLite(BaseModel):
     date: Optional[dt.date] = None
     image_path: Optional[str] = None
     medicines: list[MedicineOut] = []
+    review_status: str = "verified"
 
 
 class PrescriptionPatch(BaseModel):
@@ -130,6 +151,10 @@ class SummaryOut(BaseModel):
     structured: Optional[StructuredSummary] = None
     medicine_count: int
     generated_at: Optional[dt.datetime] = None
+    ai_generated: bool = True
+    data_quality_notice: str = "AI-assisted summary. Verify against source prescriptions and the patient."
+    source_prescription_ids: list[int] = []
+    stub_mode: bool = False
 
 class InteractionReportOut(BaseModel):
     phone: str
@@ -185,3 +210,15 @@ class AuditEntry(BaseModel):
 
 class AuditLogOut(BaseModel):
     entries: list[AuditEntry] = []
+
+
+class AccessGrantIn(BaseModel):
+    doctor_phone: str
+    expires_in_hours: int = Field(default=24, ge=1, le=720)
+    _normalize_phone = field_validator("doctor_phone")(_phone)
+
+
+class AccessGrantOut(BaseModel):
+    doctor_phone: str
+    doctor_name: str
+    expires_at: dt.datetime

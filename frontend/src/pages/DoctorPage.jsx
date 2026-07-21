@@ -14,7 +14,10 @@ const DOCTOR_NAV = [
 export default function DoctorPage() {
   const user = getUser();
   const [active, setActive]       = useState("search");
+  const [phone, setPhone]         = useState("");
   const [patient, setPatient]     = useState(null);  // { log, summary, notes }
+  const [busy, setBusy]           = useState(false);
+  const [error, setError]         = useState("");
   const [recents, setRecents]     = useState([]);
   const [doctorSettings, setDoctorSettings] = useState(null);
 
@@ -24,12 +27,34 @@ export default function DoctorPage() {
 
   function onPatientLoaded(data) {
     setPatient(data);
-    setActive("search");
     // Add to recents (dedup by phone, max 5)
     setRecents(prev => {
       const filtered = prev.filter(r => r.phone !== data.log.phone);
       return [{ phone: data.log.phone, name: data.log.name }, ...filtered].slice(0, 5);
     });
+  }
+
+  async function lookupPatient(targetPhone) {
+    if (!targetPhone.trim()) return;
+    setError(""); setBusy(true); setPatient(null);
+    try {
+      const [logData, summaryData, notesData] = await Promise.all([
+        api.patientLog(targetPhone.trim()),
+        api.summary(targetPhone.trim()),
+        api.getNotes(targetPhone.trim()),
+      ]);
+      onPatientLoaded({ log: logData, summary: summaryData, notes: notesData.notes || [] });
+    } catch (err) {
+      setError(/no records/i.test(err.message) ? "No patient found for that phone number." : err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function selectRecent(recentPhone) {
+    setPhone(recentPhone);
+    setActive("search");
+    lookupPatient(recentPhone);
   }
 
   return (
@@ -65,7 +90,7 @@ export default function DoctorPage() {
           <div className="sidebar-recents">
             <div className="sidebar-recents-title">Recent</div>
             {recents.map(r => (
-              <div key={r.phone} className="recent-item" onClick={() => { setActive("search"); }}>
+              <div key={r.phone} className="recent-item" onClick={() => selectRecent(r.phone)}>
                 <span className="recent-avatar">{r.name.charAt(0).toUpperCase()}</span>
                 <span className="recent-name">{r.name}</span>
               </div>
@@ -80,10 +105,14 @@ export default function DoctorPage() {
 
       <main className="dash-content">
         {active === "search" && (
-          <SearchPanel onPatientLoaded={onPatientLoaded} currentPatient={patient} />
+          <SearchPanel
+            phone={phone} setPhone={setPhone}
+            busy={busy} error={error} patient={patient} setPatient={setPatient}
+            onLookup={lookupPatient}
+          />
         )}
         {active === "recents" && (
-          <RecentsPanel recents={recents} onSelect={phone => { setActive("search"); }} />
+          <RecentsPanel recents={recents} onSelect={selectRecent} />
         )}
         {active === "settings" && (
           <DoctorSettingsPanel user={user} settings={doctorSettings} setSettings={setDoctorSettings} />
@@ -94,30 +123,10 @@ export default function DoctorPage() {
 }
 
 // ── Search Panel ──────────────────────────────────────────────────────────────
-function SearchPanel({ onPatientLoaded, currentPatient }) {
-  const [phone, setPhone]   = useState("");
-  const [busy, setBusy]     = useState(false);
-  const [error, setError]   = useState("");
-  const [patient, setPatient] = useState(currentPatient);
-
-  async function lookup(e) {
+function SearchPanel({ phone, setPhone, busy, error, patient, setPatient, onLookup }) {
+  function lookup(e) {
     e.preventDefault();
-    if (!phone.trim()) return;
-    setError(""); setBusy(true); setPatient(null);
-    try {
-      const [logData, summaryData, notesData] = await Promise.all([
-        api.patientLog(phone.trim()),
-        api.summary(phone.trim()),
-        api.getNotes(phone.trim()),
-      ]);
-      const data = { log: logData, summary: summaryData, notes: notesData.notes || [] };
-      setPatient(data);
-      onPatientLoaded(data);
-    } catch (err) {
-      setError(/no records/i.test(err.message) ? "No patient found for that phone number." : err.message);
-    } finally {
-      setBusy(false);
-    }
+    onLookup(phone);
   }
 
   return (
@@ -337,6 +346,11 @@ function SummaryTab({ summary }) {
           Generated {new Date(summary.generated_at).toLocaleString("en-IN")}
         </p>
       )}
+      <div className="card" style={{ marginTop: 16, borderColor: "var(--warning-border)", fontSize: ".88rem" }}>
+        <strong>AI-assisted, not a diagnosis.</strong>{" "}
+        {summary.data_quality_notice || "Verify every statement against the source prescriptions and the patient."}
+        {summary.stub_mode && <p className="error" style={{ margin: "8px 0 0" }}>Demo AI mode is active. This is not a live clinical summary.</p>}
+      </div>
     </div>
   );
 }
@@ -454,7 +468,7 @@ function NotesTab({ phone, notes, onNotesUpdate }) {
 }
 
 // ── Recents Panel ─────────────────────────────────────────────────────────────
-function RecentsPanel({ recents }) {
+function RecentsPanel({ recents, onSelect }) {
   if (!recents.length) {
     return (
       <div className="dash-panel">
@@ -477,7 +491,7 @@ function RecentsPanel({ recents }) {
       </div>
       <div className="recents-panel-list">
         {recents.map(r => (
-          <div key={r.phone} className="recent-panel-item card">
+          <div key={r.phone} className="recent-panel-item card" onClick={() => onSelect(r.phone)} role="button" tabIndex={0}>
             <div className="patient-avatar-lg">{r.name.charAt(0).toUpperCase()}</div>
             <div>
               <strong>{r.name}</strong>
